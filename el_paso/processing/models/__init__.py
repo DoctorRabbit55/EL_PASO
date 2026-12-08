@@ -6,3 +6,6 @@
 from el_paso.processing.models.pa_distribution_smirnov_et_al_2022 import (
     get_pa_distribution_smirnov_et_al_2022 as get_pa_distribution_smirnov_et_al_2022,
 )
+from el_paso.processing.models.pa_distribution_zhao_et_al_2018 import (
+    get_pa_distribution_zhao_et_al_2018 as get_pa_distribution_zhao_et_al_2018,
+)

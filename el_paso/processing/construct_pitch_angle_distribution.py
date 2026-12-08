@@ -11,7 +11,7 @@ import numpy as np
 from astropy import units as u
 
 import el_paso as ep
-from el_paso.processing.models import get_pa_distribution_smirnov_et_al_2022
+from el_paso.processing.models import get_pa_distribution_smirnov_et_al_2022, get_pa_distribution_zhao_et_al_2018
 
 _OMNI_FLUX_UNIT = (u.cm**2 * u.s * u.keV) ** (-1)
 _DIRECTIONAL_FLUX_UNIT = (u.cm**2 * u.s * u.sr * u.keV) ** (-1)
@@ -22,7 +22,7 @@ def construct_pitch_angle_distribution(
     pa_local_var: ep.Variable,
     pa_eq_var: ep.Variable,
     flux_type: Literal["omni", "spin_average"],
-    method: Literal["sin", "Smirnov2022"] = "sin",
+    method: Literal["sin", "Smirnov2022", "Zhao2018"] = "sin",
     time_var: ep.Variable | None = None,
     L_var: ep.Variable | None = None,
     MLT_var: ep.Variable | None = None,
@@ -45,6 +45,10 @@ def construct_pitch_angle_distribution(
     - ``"Smirnov2022"``: empirical PAD model of Smirnov et al. (2022), depending
       on L-shell, magnetic local time, solar wind dynamic pressure and energy.
       Requires ``time_var``, ``L_var``, ``MLT_var`` and ``energy_var``.
+    - ``"Zhao2018"``: empirical PAD model of Zhao et al. (2018), using its median
+      Legendre coefficients, depending on L-shell (1 to 6), magnetic local
+      time, Dst and energy (~35 keV to 5.2 MeV). Covers the inner belt and slot
+      region as well. Requires the same inputs as ``"Smirnov2022"``.
 
     Normalization (``flux_type``):
 
@@ -73,13 +77,13 @@ def construct_pitch_angle_distribution(
         method: The method used to construct the PAD shape. Defaults to ``"sin"``.
         flux_type: How the input flux is interpreted for normalization.
         time_var: Time stamps as an `el_paso` variable. Required for
-            ``"Smirnov2022"``, ignored otherwise.
+            ``"Smirnov2022"`` and ``"Zhao2018"``, ignored otherwise.
         L_var: L-shell values as an `el_paso` variable, with dimensions (time,).
-            Required for ``"Smirnov2022"``, ignored otherwise.
+            Required for ``"Smirnov2022"`` and ``"Zhao2018"``, ignored otherwise.
         MLT_var: Magnetic local time in hours as an `el_paso` variable, with
-            dimensions (time,). Required for ``"Smirnov2022"``, ignored otherwise.
+            dimensions (time,). Required for ``"Smirnov2022"`` and ``"Zhao2018"``, ignored otherwise.
         energy_var: Energy channels as an `el_paso` variable, with dimensions
-            (energy_channels,). Required for ``"Smirnov2022"``, ignored otherwise.
+            (energy_channels,). Required for ``"Smirnov2022"`` and ``"Zhao2018"``, ignored otherwise.
 
     Raises:
         ValueError: If an unsupported method or flux type is provided, or if a
@@ -92,6 +96,7 @@ def construct_pitch_angle_distribution(
 
     References:
         Smirnov et al. (2022), Space Weather, https://doi.org/10.1029/2022SW003053
+        Zhao et al. (2018), JGR Space Physics, https://doi.org/10.1029/2018JA025277
     """
     # A spin-averaged flux is already per steradian, an omni-directional flux is not.
     input_unit = _OMNI_FLUX_UNIT if flux_type == "omni" else _DIRECTIONAL_FLUX_UNIT
@@ -106,7 +111,7 @@ def construct_pitch_angle_distribution(
             pa_eq_max = np.max(pa_eq, axis=1)
             pad_shape = np.sin(pa_local) * np.sin(pa_eq_max[:, np.newaxis])
 
-        case "Smirnov2022":
+        case "Smirnov2022" | "Zhao2018":
             _require_vars(
                 method,
                 time_var=time_var,
@@ -124,7 +129,12 @@ def construct_pitch_angle_distribution(
             MLT = MLT_var.get_data(u.hour).astype(np.float64)
             energies = energy_var.get_data(u.keV).astype(np.float64)
 
-            pad_shape = get_pa_distribution_smirnov_et_al_2022(
+            model = (
+                get_pa_distribution_smirnov_et_al_2022
+                if method == "Smirnov2022"
+                else get_pa_distribution_zhao_et_al_2018
+            )
+            pad_shape = model(
                 time_var=time_var,
                 pa=pa_eq,
                 L=L,
@@ -150,10 +160,14 @@ def construct_pitch_angle_distribution(
             "sin(alpha_local) * sin(alpha_eq_max), mapped from local to equatorial "
             "pitch angle via the adiabatic invariant"
         )
-    else:
+    elif method == "Smirnov2022":
         shape_note = (
             "the empirical Smirnov et al. (2022) model, using L-shell, MLT, solar "
             "wind dynamic pressure and energy as inputs"
+        )
+    else:
+        shape_note = (
+            "the empirical Zhao et al. (2018) model (median coefficients), using L-shell, MLT, Dst and energy as inputs"
         )
 
     norm_note = "solid-angle integral" if flux_type == "omni" else "mean over local pitch angle"
