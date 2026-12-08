@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import warnings
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import cache
 from pathlib import Path
 
@@ -27,6 +27,9 @@ _MAX_ORDER = 10
 # Upper Dst bounds (nT) of the "moderately disturbed" and "disturbed" levels.
 _DST_MODERATE = -20.0
 _DST_DISTURBED = -50.0
+
+# Dst is hourly: load one extra hour on each side so that every timestep is bracketed for interpolation.
+_DST_LOAD_PADDING = timedelta(hours=1)
 
 
 def get_pa_distribution_zhao_et_al_2018(
@@ -91,8 +94,8 @@ def get_pa_distribution_zhao_et_al_2018(
 
     _check_shapes(pa, times, L, MLT, energies)
 
-    start_time = datetime.fromtimestamp(times[0], tz=timezone.utc)
-    end_time = datetime.fromtimestamp(times[-1], tz=timezone.utc)
+    start_time = datetime.fromtimestamp(times[0], tz=timezone.utc) - _DST_LOAD_PADDING
+    end_time = datetime.fromtimestamp(times[-1], tz=timezone.utc) + _DST_LOAD_PADDING
 
     sw_vars = ep.load_indices_solar_wind_parameters(start_time, end_time, ["Dst"], time_var)
     dst = sw_vars["Dst"].get_data().astype(np.float64)

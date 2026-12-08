@@ -249,6 +249,28 @@ def test_get_pa_distribution_end_to_end(fake_dst: Callable[[np.ndarray], None]) 
 
 
 @pytest.mark.standard
+def test_dst_is_loaded_with_padding(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hourly Dst must bracket every timestep, also those after the last full hour."""
+    n_times = 3
+    time_var = _time_var(n_times)
+    times = time_var.get_data(ep.units.posixtime)
+    calls = []
+
+    def recording_loader(start: datetime, end: datetime, *_args: object, **_kwargs: object) -> dict[str, ep.Variable]:
+        calls.append((start, end))
+        return {"Dst": ep.Variable(data=np.zeros(n_times), original_unit=u.nT)}
+
+    monkeypatch.setattr(ep, "load_indices_solar_wind_parameters", recording_loader)
+    get_pa_distribution_zhao_et_al_2018(
+        time_var, np.zeros((n_times, 3)), np.full(n_times, 4.0), np.zeros(n_times), np.array([235.0])
+    )
+
+    ((start, end),) = calls
+    assert start.timestamp() <= times[0] - 3600
+    assert end.timestamp() >= times[-1] + 3600
+
+
+@pytest.mark.standard
 def test_mev_below_l3_uses_l3(fake_dst: Callable[[np.ndarray], None]) -> None:
     fake_dst(np.zeros(2))
     pa = np.tile(np.radians(PA_DEG), (2, 1))
