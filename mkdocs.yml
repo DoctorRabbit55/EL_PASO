@@ -98,6 +98,7 @@ nav:
       - Datasets:
           - PRBEM DataSet: API_reference/dataset/prbem.md
           - GFZ DataSet: API_reference/dataset/gfz.md
+          - Conjunctions: API_reference/dataset/find_conjunctions.md
       - Recipes:
           - Arase: API_reference/recipes/arase.md
           - DMSP: API_reference/recipes/dmsp.md
