@@ -35,6 +35,8 @@ _PITCH_ANGLE_RESOLVED = ("L_star", "L_m")
 # Step-like indices are held constant between samples instead of interpolated linearly.
 _STEP_VARIABLES = ("Kp",)
 _FALLBACK_VARIABLE = "xGSM_Eq"
+# Grid steps per work block of the lag search (~7.6 days at a 10 s cadence).
+_BLOCK_SIZE = 2**16
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,10 @@ class MatchConstraint:
             return np.linalg.norm(diff.reshape(diff.shape[0], -1), axis=1)
         if self.delta_type == "circular":
             assert self.period is not None
-            wrapped = np.abs(diff) % self.period
+            wrapped = np.abs(diff)
+            # Values on the interpolated grid already lie in [0, period); the slow modulo is only for other input.
+            if np.any(wrapped >= self.period):
+                wrapped %= self.period
             return np.minimum(wrapped, self.period - wrapped)
         return np.abs(diff)
 
@@ -507,44 +512,65 @@ def _match_over_lags(
         delta_min={n: np.full(size, np.inf) for n in names},
     )
 
-    # Lag k compares ds1 at grid step i with ds2 at grid step i + k (shifted arrays, cost ~ N per lag).
+    # Process ds1 grid steps in blocks that stay in cache; each block writes only its own part of `best`.
+    for lo in range(0, size, _BLOCK_SIZE):
+        _match_block(constraints, on_grid_1, on_grid_2, keep_1, keep_2, n_lags, (lo, min(lo + _BLOCK_SIZE, size)), best)
+    return best
+
+
+def _match_block(
+    constraints: Sequence[MatchConstraint],
+    on_grid_1: dict[str, NDArray[np.float64]],
+    on_grid_2: dict[str, NDArray[np.float64]],
+    keep_1: NDArray[np.bool_],
+    keep_2: NDArray[np.bool_],
+    n_lags: int,
+    block: tuple[int, int],
+    best: _BestMatch,
+) -> None:
+    """Match ds1 grid steps ``block[0] <= i < block[1]`` against ds2 at ``i + k`` for every lag k."""
+    size = keep_1.size
+    lo, hi = block
+
+    # Lags are visited by increasing |k|, so on ties the smallest lag wins.
     for k in sorted(range(-n_lags, n_lags + 1), key=abs):
-        a = slice(max(0, -k), size - max(0, k))
-        b = slice(max(0, k), size - max(0, -k))
-        if a.start >= a.stop:
+        start, stop = max(lo, -k), min(hi, size - k)
+        if start >= stop:
             continue
 
-        ok = keep_1[a] & keep_2[b]
-        norm = np.zeros(ok.size)
+        # Staged: filters first, then each constraint only on the steps that passed everything before it.
+        idx = np.flatnonzero(keep_1[start:stop] & keep_2[start + k : stop + k]) + start
         deltas: dict[str, NDArray[np.float64]] = {}
         with np.errstate(invalid="ignore"):
             for constraint in constraints:
-                delta = constraint.delta(on_grid_1[constraint.internal_name][a], on_grid_2[constraint.internal_name][b])
-                deltas[constraint.internal_name] = delta
-                ok &= delta <= constraint.max_delta
-                scale = constraint.max_delta if constraint.max_delta > 0 else 1.0
-                norm = np.fmax(norm, delta / scale)
-
-        idx = np.flatnonzero(ok) + a.start
+                if idx.size == 0:
+                    break
+                name = constraint.internal_name
+                delta = constraint.delta(on_grid_1[name][idx], on_grid_2[name][idx + k])
+                passed = delta <= constraint.max_delta
+                idx = idx[passed]
+                deltas = {n: d[passed] for n, d in deltas.items()}
+                deltas[name] = delta[passed]
         if idx.size == 0:
             continue
-        local = idx - a.start
+
+        norm = np.zeros(idx.size)
+        for constraint in constraints:
+            scale = constraint.max_delta if constraint.max_delta > 0 else 1.0
+            norm = np.fmax(norm, deltas[constraint.internal_name] / scale)
 
         best.hit[idx] = True
         best.lag_min_steps[idx] = np.minimum(best.lag_min_steps[idx], k)
         best.lag_max_steps[idx] = np.maximum(best.lag_max_steps[idx], k)
-        for name in names:
-            best.delta_min[name][idx] = np.minimum(best.delta_min[name][idx], deltas[name][local])
+        for name, delta in deltas.items():
+            best.delta_min[name][idx] = np.minimum(best.delta_min[name][idx], delta)
 
-        # Lags are visited by increasing |k|, so on ties the smallest lag wins.
-        better = norm[local] < best.norm[idx]
+        better = norm < best.norm[idx]
         upd = idx[better]
-        best.norm[upd] = norm[local][better]
+        best.norm[upd] = norm[better]
         best.lag_steps[upd] = k
-        for name in names:
-            best.delta_best[name][upd] = deltas[name][local][better]
-
-    return best
+        for name, delta in deltas.items():
+            best.delta_best[name][upd] = delta[better]
 
 
 def _mask_to_events(
