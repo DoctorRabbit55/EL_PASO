@@ -14,6 +14,7 @@ Steps:
    Probes cover near apogee. POES satellites are in sun-synchronous orbits, so each one crosses the
    outer belt at two nearly fixed MLTs; only satellites in the same sector can have conjunctions.
 3. Run `find_conjunctions` for every selected (RBSP, POES) pair and write the catalog to CSV.
+4. Plot the orbits and conjunctions in MLT-R_Eq polar plots, one per Van Allen Probe.
 
 Example:
     python scripts/find_conjunctions_rbsp_poes_st_patricks_2013.py --data-path /some/dir
@@ -23,9 +24,13 @@ import argparse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import matplotlib as mpl
 import numpy as np
 import pandas as pd
+from matplotlib import pyplot as plt
+from matplotlib.lines import Line2D
 
+import el_paso as ep
 from el_paso.dataset import DataSet, MatchConstraint, RangeFilter, find_conjunctions
 from el_paso.recipes.poes import poes_meped_strategy, process_poes_meped_electron
 from el_paso.recipes.rbsp import process_rbsp_rept_electrons, rbsp_rept_electron_strategy
@@ -51,9 +56,14 @@ CONSTRAINTS = [
 ]
 FILTERS = [RangeFilter("L_m", min=OUTER_BELT_L[0], max=OUTER_BELT_L[1])]
 # POES crosses the outer belt within minutes, so use a fine grid and allow a small time lag.
-CADENCE = timedelta(minutes=1)
+CADENCE = timedelta(seconds=10)
 MAX_TIME_LAG = timedelta(minutes=5)
 MERGE_GAP = timedelta(minutes=2)
+
+# Plot: fixed categorical order per POES satellite, plus a marker shape so identity is not color alone.
+POES_COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17")
+POES_MARKERS = ("o", "s", "^", "D", "v", "P")
+R_MAX = 8.0
 
 
 def process(raw_path: Path, processed_path: Path, num_cores: int) -> None:
@@ -150,6 +160,114 @@ def select_poes_by_mlt(rbsp: dict[str, DataSet], poes: dict[str, DataSet]) -> li
     return selected
 
 
+def posix_time(ds: DataSet) -> np.ndarray:
+    """Epoch of a dataset as POSIX seconds, independent of its data standard."""
+    epoch_unit = ds.saving_strategy.data_standard.variable_infos["Epoch"].unit
+    return (np.asarray(ds.get_by_internal_name("Epoch"), dtype=float) * epoch_unit).to_value(ep.units.posixtime)
+
+
+def r_mlt_at(ds: DataSet, times: pd.Series) -> tuple[np.ndarray, np.ndarray]:
+    """R_Eq and MLT of a dataset at the sample nearest to each of `times`."""
+    t = posix_time(ds)
+    target = np.array([ts.timestamp() for ts in times])
+    idx = np.abs(t[np.newaxis, :] - target[:, np.newaxis]).argmin(axis=1)
+    return ds.get_by_internal_name("R_Eq")[idx], ds.get_by_internal_name("MLT")[idx]
+
+
+def mlt_to_theta(mlt: np.ndarray) -> np.ndarray:
+    """MLT to polar angle with noon at the top and dusk on the left (view from the north)."""
+    return ((np.asarray(mlt) - 12) * np.pi / 12) % (2 * np.pi)
+
+
+def plot_conjunctions(
+    rbsp: dict[str, DataSet], poes: dict[str, DataSet], selected: list[str], catalog: pd.DataFrame, out_file: Path
+) -> None:
+    """One MLT-R_Eq panel per Van Allen Probe: orbits of all satellites and the conjunctions at closest approach."""
+    mpl.rcParams.update({"font.size": 10, "axes.edgecolor": "#666666", "axes.labelcolor": "#191919"})
+    fig, axes = plt.subplots(1, len(rbsp), subplot_kw={"projection": "polar"}, figsize=(6 * len(rbsp), 6.6))
+    style = {name: (POES_COLORS[i], POES_MARKERS[i]) for i, name in enumerate(selected)}
+
+    for ax, (rbsp_name, rbsp_ds) in zip(np.atleast_1d(axes), rbsp.items(), strict=True):
+        ax.set_theta_zero_location("N")
+        ax.set_rlim(0, R_MAX)
+        ax.set_thetalim(0, 2 * np.pi)
+        ax.set_xticks(mlt_to_theta(np.arange(0, 24, 6)))
+        ax.set_xticklabels(["00", "06", "12", "18"])
+        ax.set_rticks([2, 4, 6, 8])
+        ax.set_rlabel_position(135)
+        ax.grid(color="#d9d9d9", linewidth=0.6)
+        ax.fill_between(np.linspace(0, 2 * np.pi, 100), 0, 1, color="#666666", zorder=5)  # Earth
+
+        # mapped footprints of the POES orbits, faint, and the RBSP orbit as a thin line
+        for name in selected:
+            r_eq, mlt = poes[name].get_by_internal_name("R_Eq"), poes[name].get_by_internal_name("MLT")
+            inside = r_eq <= R_MAX
+            ax.scatter(mlt_to_theta(mlt[inside]), r_eq[inside], s=1, color=style[name][0], alpha=0.12, linewidths=0)
+        ax.plot(
+            mlt_to_theta(rbsp_ds.get_by_internal_name("MLT")),
+            rbsp_ds.get_by_internal_name("R_Eq"),
+            color="#191919",
+            linewidth=0.6,
+            alpha=0.5,
+        )
+
+        # conjunctions: RBSP at closest approach (filled), POES at the same moment plus lag (hollow)
+        events = catalog[catalog["satellite_1"] == rbsp_name]
+        for name in selected:
+            ev = events[events["satellite_2"] == name]
+            if ev.empty:
+                continue
+            color, marker = style[name]
+            r1, m1 = r_mlt_at(rbsp_ds, ev["time_closest"])
+            r2, m2 = r_mlt_at(poes[name], ev["time_closest"] + ev["lag_closest"])
+            for a, b, c, d in zip(mlt_to_theta(m1), mlt_to_theta(m2), r1, r2, strict=True):
+                ax.plot([a, b], [c, d], color=color, linewidth=1, zorder=6)
+            ax.scatter(
+                mlt_to_theta(m2),
+                r2,
+                s=40,
+                marker=marker,
+                facecolors="white",
+                edgecolors=color,
+                linewidths=1.5,
+                zorder=7,
+            )
+            ax.scatter(
+                mlt_to_theta(m1), r1, s=50, marker=marker, color=color, edgecolors="white", linewidths=1, zorder=8
+            )
+
+        ax.set_title(f"{rbsp_name.upper()}: {len(events)} conjunctions", color="#191919", pad=14)
+
+    handles = [
+        Line2D([], [], color=style[n][0], marker=style[n][1], linestyle="", markersize=8, label=n.upper())
+        for n in selected
+    ]
+    handles += [
+        Line2D([], [], color="#191919", linewidth=0.8, label="RBSP orbit"),
+        Line2D([], [], color="#666666", marker="o", linestyle="", markersize=8, label="RBSP at closest approach"),
+        Line2D(
+            [],
+            [],
+            color="#666666",
+            marker="o",
+            markerfacecolor="white",
+            linestyle="",
+            markersize=8,
+            label="POES at closest approach",
+        ),
+    ]
+    fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False)
+    fig.suptitle(
+        f"RBSP-POES conjunctions {START:%Y-%m-%d} to {END:%Y-%m-%d} "
+        f"(|ΔL_m| ≤ 0.5, |ΔMLT| ≤ 1 h; radius: R_Eq [R_E], angle: MLT, noon up)",
+        color="#191919",
+    )
+    fig.tight_layout(rect=(0, 0.1, 1, 0.92))
+    fig.savefig(out_file, dpi=150)
+    plt.close(fig)
+    print(f"Plot written to {out_file}")
+
+
 def main() -> None:
     """Process the data, select the POES satellites and write the conjunction catalog."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -201,6 +319,8 @@ def main() -> None:
             ].to_string()
         )
     print(f"\n{len(catalog)} conjunctions written to {out_file}")
+
+    plot_conjunctions(rbsp, poes, selected, catalog, args.data_path / "conjunctions_rbsp_poes_mlt_r.png")
 
 
 if __name__ == "__main__":
