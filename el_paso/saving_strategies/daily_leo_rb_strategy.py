@@ -41,6 +41,7 @@ class DailyLEORBStrategy(ep.typing.MonthlyRBStrategy):
             "Position",
             "PSD",
             "R_Eq",
+            "xGSM_Eq",
             "MLT",
             "L_m",
             "L_star",

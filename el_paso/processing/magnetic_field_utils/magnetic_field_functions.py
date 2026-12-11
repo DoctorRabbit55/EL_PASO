@@ -266,8 +266,8 @@ def get_magequator(xgeo_var: ep.Variable, time_var: ep.Variable, irbem_input: Ir
         irbem_input (IrbemInput): A data class with all required IRBEM input parameters.
 
     Returns:
-        dict[str, ep.Variable]: A dictionary containing the calculated `B_eq`, `R_eq`, and
-                                `xGEO_eq` variables.
+        dict[str, ep.Variable]: A dictionary containing the calculated `B_Eq`, `R_Eq`, `MLT_Eq`,
+                                `xGEO_Eq`, and `xGSM_Eq` variables.
     """
     logger.info("\tCalculating magnetic field and radial distance at the equator ...")
 
@@ -329,6 +329,12 @@ def get_magequator(xgeo_var: ep.Variable, time_var: ep.Variable, irbem_input: Ir
         f"with options {irbem_input.irbem_options}."
     )
 
+    x_gsm_var = ep.Variable(data=np.asarray(x_gsm, dtype=np.float64), original_unit=ep.units.RE)
+    x_gsm_var.metadata.add_processing_note(
+        f"Calculated position at the equator in GSM coordinates using IRBEM model {irbem_input.magnetic_field} "
+        f"with options {irbem_input.irbem_options}."
+    )
+
     p_gsm = np.arctan2(x_gsm[:, 1], x_gsm[:, 0])
     mlt_gsm = ((p_gsm * 12 / np.pi) + 12) % 24
 
@@ -346,6 +352,7 @@ def get_magequator(xgeo_var: ep.Variable, time_var: ep.Variable, irbem_input: Ir
         create_var_name("R_Eq", irbem_input.magnetic_field): R_eq_var,
         create_var_name("MLT_Eq", irbem_input.magnetic_field): mlt_eq_var,
         create_var_name("xGEO_Eq", irbem_input.magnetic_field): x_geo_var,
+        create_var_name("xGSM_Eq", irbem_input.magnetic_field): x_gsm_var,
     }
 
 

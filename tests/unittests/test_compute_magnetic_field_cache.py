@@ -36,6 +36,7 @@ def _fake_result() -> dict[str, ep.Variable]:
         "R_Eq_T89": ep.Variable(original_unit=ep.units.RE, data=np.array([6.0, 6.1, 6.2])),
         "MLT_Eq_T89": ep.Variable(original_unit=u.hour, data=np.array([12.0, 12.1, 12.2])),
         "xGEO_Eq_T89": ep.Variable(original_unit=ep.units.RE, data=np.array([[1.0, 0.0, 0.0]] * 3)),
+        "xGSM_Eq_T89": ep.Variable(original_unit=ep.units.RE, data=np.array([[1.0, 0.0, 0.0]] * 3)),
     }
 
 

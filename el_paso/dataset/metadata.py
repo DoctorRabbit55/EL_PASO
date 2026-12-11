@@ -230,6 +230,7 @@ class GFZMetaData(DatasetMetadata):
         time (VariableMetadata): Time in MATLAB datenum format.
         wave_wna (VariableMetadata): Frequency of the power spectral density.
         xGEO (VariableMetadata): Position in geographic cartesian coordinates.
+        xGSM_eq (VariableMetadata): Satellite position mapped to the magnetic equator, in GSM cartesian coordinates.
             <!-- END GENERATED GFZ_METADATA_ATTRS DOCS -->
     """
 
@@ -301,6 +302,7 @@ class GFZMetaData(DatasetMetadata):
     time: VariableMetadata
     wave_wna: VariableMetadata
     xGEO: VariableMetadata  # noqa: N815
+    xGSM_eq: VariableMetadata  # noqa: N815
     # END GENERATED GFZ_METADATA_ATTRS
 
 
@@ -358,6 +360,7 @@ class PRBEMMetaData(DatasetMetadata):
         W_params (VariableMetadata): Tsyganenko-Sitnov W1-W6 parameters.
         xGEO_Eq (VariableMetadata): Satellite position mapped to the magnetic equator, in geographic cartesian
             coordinates.
+        xGSM_Eq (VariableMetadata): Satellite position mapped to the magnetic equator, in GSM cartesian coordinates.
             <!-- END GENERATED PRBEM_METADATA_ATTRS DOCS -->
     """
 
@@ -400,4 +403,5 @@ class PRBEMMetaData(DatasetMetadata):
     Vsw: VariableMetadata
     W_params: VariableMetadata
     xGEO_Eq: VariableMetadata  # noqa: N815
+    xGSM_Eq: VariableMetadata  # noqa: N815
     # END GENERATED PRBEM_METADATA_ATTRS

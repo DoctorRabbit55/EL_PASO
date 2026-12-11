@@ -92,6 +92,7 @@ class GFZStrategy(SavingStrategy):
             # must not be dropped without it
             OutputFile("bfield", ["Epoch", "B_Eq", "B_Calc", "B_total_obs"], save_incomplete=True),
             OutputFile("R0", ["Epoch", "R_Eq"]),
+            OutputFile("xGSM_eq", ["Epoch", "xGSM_Eq"]),
         ]
 
         self._loader = ep.utils.load_mat_data

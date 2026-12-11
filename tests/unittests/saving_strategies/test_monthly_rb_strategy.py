@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Sahil Jhawar
+# SPDX-FileContributor: Bernhard Haas
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -85,6 +86,10 @@ def _mock_monthly_variables() -> dict[InternalName, ep.Variable]:
             data=np.full((time_size, energy_size, alpha_size), 3.5),
         ),
         "R_Eq": ep.Variable(original_unit=ep.units.RE, data=np.full(time_size, 6.0)),
+        "xGSM_Eq": ep.Variable(
+            original_unit=ep.units.RE,
+            data=np.arange(time_size * 3, dtype=float).reshape(time_size, 3) + 0.5,
+        ),
         "MLT": ep.Variable(original_unit=u.hour, data=np.full(time_size, 12.0)),
         "L_m": ep.Variable(
             original_unit=u.dimensionless_unscaled,
@@ -247,6 +252,7 @@ def _mock_monthly_variables_for_append() -> dict[InternalName, ep.Variable]:
             data=np.full((time_size, energy_size, alpha_size), 8.5),
         ),
         "R_Eq": ep.Variable(original_unit=ep.units.RE, data=np.full(time_size, 5.0)),
+        "xGSM_Eq": ep.Variable(original_unit=ep.units.RE, data=np.full((time_size, 3), 5.0)),
         "MLT": ep.Variable(original_unit=u.hour, data=np.full(time_size, 5.0)),
         "L_m": ep.Variable(
             original_unit=u.dimensionless_unscaled,

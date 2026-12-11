@@ -199,6 +199,12 @@ class GFZStandard(DataStandard[GFZVarNames]):
             "R_Eq": VariableInfo[GFZVarNames](
                 "R0", "Radial distance of the satellite location mapped to the equator.", ep.units.RE, ["Epoch"]
             ),
+            "xGSM_Eq": VariableInfo[GFZVarNames](
+                "xGSM_eq",
+                "Satellite position mapped to the magnetic equator, in GSM cartesian coordinates.",
+                ep.units.RE,
+                ["Epoch", "Position_components"],
+            ),
             "InvMu": VariableInfo[GFZVarNames](
                 "InvMu",
                 "Calculated first adiabatic invariant from modelled magnetic field.",

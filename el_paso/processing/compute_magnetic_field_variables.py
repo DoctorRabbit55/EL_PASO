@@ -304,7 +304,7 @@ def _get_result(
         case "MLT":
             result_dict = mag_utils.get_MLT(xgeo_var, time_var, irbem_input)
 
-        case "R_Eq" | "B_Eq" | "xGEO_Eq" | "MLT_Eq":
+        case "R_Eq" | "B_Eq" | "xGEO_Eq" | "xGSM_Eq" | "MLT_Eq":
             result_dict = mag_utils.get_magequator(xgeo_var, time_var, irbem_input)
 
         case "f_ce" | "f_ce_Eq":

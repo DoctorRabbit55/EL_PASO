@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
 # SPDX-FileContributor: Sahil Jhawar
+# SPDX-FileContributor: Bernhard Haas
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -48,6 +49,7 @@ MagFieldVarTypes: TypeAlias = Literal[
     "B_Eq",
     "B_mirr",
     "xGEO_Eq",
+    "xGSM_Eq",
     "MLT",
     "R_Eq",
     "MLT_Eq",
@@ -190,6 +192,7 @@ GFZVarNames: TypeAlias = Literal[
     "time",
     "wave_wna",
     "xGEO",
+    "xGSM_eq",
     # END GENERATED GFZ_VAR_NAMES
 ]
 """Variable names used by the GFZ output standard.

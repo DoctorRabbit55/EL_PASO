@@ -130,6 +130,12 @@ class PRBEMStandard(DataStandard[PRBEMName]):
                 ep.units.RE,
                 ["Epoch", "Position_components"],
             ),
+            "xGSM_Eq": VariableInfo[PRBEMName](
+                "xGSM_Eq",
+                "Satellite position mapped to the magnetic equator, in GSM cartesian coordinates.",
+                ep.units.RE,
+                ["Epoch", "Position_components"],
+            ),
             "Number_density_scpot": VariableInfo[PRBEMName](
                 "Number_density_scpot",
                 "Electron number density at the satellite location, derived from the spacecraft potential.",

@@ -118,6 +118,7 @@ class GFZDataSet(DataSet):
         time (NDArray[np.float64]): Time in MATLAB datenum format.
         wave_wna (NDArray[np.float64]): Frequency of the power spectral density.
         xGEO (NDArray[np.float64]): Position in geographic cartesian coordinates.
+        xGSM_eq (NDArray[np.float64]): Satellite position mapped to the magnetic equator, in GSM cartesian coordinates.
             <!-- END GENERATED GFZ_DATASET_ATTRS DOCS -->
     """
 
@@ -191,6 +192,7 @@ class GFZDataSet(DataSet):
     time: NDArray[np.float64]
     wave_wna: NDArray[np.float64]
     xGEO: NDArray[np.float64]  # noqa: N815
+    xGSM_eq: NDArray[np.float64]  # noqa: N815
     # END GENERATED GFZ_DATASET_ATTRS
     metadata: GFZMetaData
 
@@ -303,6 +305,7 @@ class PRBEMDataSet(DataSet):
         W_params (NDArray[np.float64]): Tsyganenko-Sitnov W1-W6 parameters.
         xGEO_Eq (NDArray[np.float64]): Satellite position mapped to the magnetic equator, in geographic cartesian
             coordinates.
+        xGSM_Eq (NDArray[np.float64]): Satellite position mapped to the magnetic equator, in GSM cartesian coordinates.
             <!-- END GENERATED PRBEM_DATASET_ATTRS DOCS -->
         metadata (PRBEMMetaData): Metadata container for all loaded variables.
     """
@@ -346,6 +349,7 @@ class PRBEMDataSet(DataSet):
     Vsw: NDArray[np.float64]
     W_params: NDArray[np.float64]
     xGEO_Eq: NDArray[np.float64]  # noqa: N815
+    xGSM_Eq: NDArray[np.float64]  # noqa: N815
     # END GENERATED PRBEM_DATASET_ATTRS
     metadata: PRBEMMetaData
 
